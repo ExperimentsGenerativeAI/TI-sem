@@ -1,0 +1,64 @@
+Notes on memory components & design choices (how implementation follows the spec)
+
+The analyzer stores memVars as a List<Map<String,ValueKind>>. Each Map is one
+memory component (a snapshot for one possible branch). The code initializes with
+a single memory component; if you add language constructs that create branches
+(random choice / nondeterminism), you should extend the visitor to produce additional components for each branch and then merge them by concatenating their maps into memVars (the infrastructure is already a list to support that).
+
+Each expression is evaluated per memory component. Helper evalTypeAsSetOrError
+takes a single mem map and returns a ValueKind. This follows the specification
+point (3) — computing types per-memory-component and collecting multiple results.
+
+Assignments update each memory component with the resulting ValueKind for the
+assigned variable (as required by specification point (4)).
+
+Errors are reported immediately when discovered, with the token line number
+attached (so users can tie messages to source text).
+
+Example: how this catches the sample program errors
+
+Given your sample:
+
+z = Type3;
+{ind1, z} belongs to Type1; // Error2 (if z is a set, but here z is a variable bound to a TYPE?)
+x = ind3;
+union({ind1, y}, {}) belongs to Type2; // Error3 if y has no value
+{ind5} belongs to Type2;
+ind4 = intersection({ind2}, x); // Error4 (LHS is individual), Error1 if x is individual used where set expected
+
+union({ind1, y}, {}) — when processing the {ind1, y} enumeration, if y is NO_TYPE we report Error3 (variable with no value).
+
+ind4 = intersection({ind2}, x) — the visitor reports Error4 because ind4 is a declared individual used as LHS; when evaluating intersection({ind2}, x) it will also report Error1 if x is an INDIVIDUAL (since intersection expects sets).
+
+
+Reasoning / design decisions (summary)
+
+Memory as list of components — The analyzer uses List<Map<String,ValueKind>> memVars
+so different execution branches can be represented independently and later merged or
+evaluated together. This directly implements the decision to track multiple memory
+components per nondeterministic choice.
+
+Per-component evaluation — Every type expression is evaluated separately for each
+memory component (evalTypeAsSetOrError(ctx, mem)) so that mismatches or no_type
+conditions in one branch don't incorrectly eliminate valid possibilities in other
+branches. This follows the recursive per-component type calculation requirement.
+
+Propagation of error/no_type — The algorithm treats ERROR and NO_TYPE as first-class
+results from expression evaluation and propagates them outward so that compound
+expressions yield ERROR or NO_TYPE when components are faulty, matching the
+specification's propagation rules.
+
+Precise checks at syntax nodes — Errors 1–4 are checked at the syntactic positions
+where they may arise:
+
+Error4 at LHS of assignment when LHS is a declared individual.
+
+Error3 when a variable reference resolves to NO_TYPE.
+
+Error2 when an enumeration element is a variable whose kind is SET.
+
+Error1 when an expression that expects a set receives an INDIVIDUAL variable.
+
+Non-blocking error reporting — Even after reporting an error at a certain node,
+the visitor continues analysis of the program (so it can collect multiple errors in
+a single pass) — useful for batch diagnostics.

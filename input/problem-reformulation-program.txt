@@ -1,0 +1,177 @@
+TI is a sequential programming language based on the concepts of type and
+individual. A type denotes a set of individuals (including the empty set).
+This set is called the extension. The extension of a type can change throughout
+the program. An individual can belong to a set of types (including the empty set).
+This set can also change throughout the program.
+
+Syntactically, a TI program consists of three sections: (a) type declaration,
+(b) individual declaration, and (c) sequence of instructions. Only instructions
+can use variables. The TI variable is used without prior declaration. Its value
+can be an individual or a set of individuals. The value of the variable can
+change throughout the program. Example of a TI program:
+
+PROGRAM
+    TYPES: Tipo1,Tipo2,Tipo3,Tipo4;
+    INDIVIDUALS: ind1, ind2, ind3, ind4, ind5;
+
+    INSTRUCTIONS:
+       {ind1} belongs Tipo1;
+       x = ind3;
+       {ind1,x} belongs Tipo1;
+       union({ind1, x},{ }) belongs Tipo2;
+       {ind5} belongs Tipo2;
+       Tipo3 = intersection({ind2},x);
+       y = Tipo3;
+
+From a lexical point of view, declared types are named with words beginning with a capital letter (e.g., Type1).
+Declared individuals and variables are named with words beginning with a lowercase letter (e.g., ind1).
+
+In TI, types can be named or anonymous. In the example program, Type1 is a named
+type. Anonymous types correspond to variables (e.g., y), enumerations of
+individuals/variables (e.g., {ind1, x}), and logical operations (e.g.,
+negation(Type2), intersection(Type1, {ind5}), union({ind1, x}, {})). The
+enumeration is interpreted as the type formed by the enumerated individuals. The
+negation is interpreted as the type formed by the individuals in the program that
+do not belong to the negated type, and the union and intersection of types are
+interpreted in the usual way.
+
+There are 3 types of statements in TI:
+
+1. Assigning an individual or type to a variable. For example:
+x = ind3
+z = {ind1, ind3}
+y = Type2
+z = negation(Type2)
+x = intersection(Type1, {ind5})
+
+2. Adding individuals to a named type. For example:
+{ind1} belongs to Type1
+union({ind1, x}, {}) belongs to Type2
+
+3. Assigning individuals to a named type. For example:
+Type3 = {ind1, ind3}
+Type3 = negation(Type2)
+Type3 = intersection(Type1, x)
+
+---------------------------------------------------------------------------------------------------------------
+Construct an ANTLR v4/Java visitor for a semantic analyzer capable of detecting the following types of errors:
+
+Error 1: Using a variable with the value "individual" when a set of individuals was expected.
+Error 2: Using a variable with the value "set of individuals" when a single individual was expected.
+Error 3: Using a variable with no value.
+Error 4: Using "individual" when a variable was expected.
+
+The solution must consider the following relevant design decisions:
+
+   	 DECISIONS
+     ----------
+
+     (1) Memory to associate type, error, or lack of type to each variable.
+
+     (2) Due to the random choice instruction, a set of possible types, errors, or lacks of types needs to be
+         memorized for each variable. Since the branch choice is not known a priori, each branch will be associated
+         with a memory component.
+
+     The set of all memory components in a choice instruction will be merged at the end of
+     this, thus ensuring that all possibilities have been covered. For instance,
+
+     mem_vars = [[(l,list),(y,integer),(x,integer)], (memory component from branch 1)
+                 [(x,integer),(m,list)], (memory component from branch 2)
+                 [(y,list),(z,error)]] (memory component from branch 3)
+
+     (3) The type of an expression is calculated recursively from the information contained
+     in memory, propagating the error type or the absence of a type if these occur.
+
+     This calculation must consider each memory component.
+
+     For example, the expression first(y)+3 is erroneous by assuming the information contained in the memory
+     called mem_vars.
+
+     The type calculation is performed recursively:
+
+     (a) First, the type of y is calculated for each memory component:
+
+     y in [(l,list),(y,integer),(x,integer)] --> integer
+
+     y in [(x,integer),(m,list)] --> untyped
+
+     y in [(y,list),(z,error)] --> list
+
+     Computed types: y --> [integer,untyped,list]
+
+     (b) Then, the type of first(y) is calculated from the computed types according to the semantic rules of
+         the analyser: first(y) --> [error]
+
+     (c) Then, the error is propagated to the whole expression: first(y)+3 --> [error]
+
+     (4) The assignment statement will modify the type of the variable in each memory component with the
+         type of the assigned expression.
+
+     Thus, an assignment x = z with a memory mem_vars = [[(l,list),(y,integer),(x,integer)],
+     [(x,integer),(m,list)],[(y,list),(z,error)]]  will produce a new memory mem_vars =
+     [[(l,list),(y,integer),(x,error)], [(x,error),(m,list)], [(y,list),(z,error),(x,error)]]
+
+
+     an assignment x = y with a memory mem_vars = [[(l,list),(y,integer),(x,integer)],
+     [(x,integer),(m,list)],[(y,list),(z,error)]] will produce a new memory mem_vars =
+     [[(l,list),(y,integer),(x,no_type)], [(x,untyped),(m,list)], [(y,list),(z,error),(x,untyped)]]
+
+------------------------------------------------------------------------------
+
+Example:
+
+PROGRAM
+TYPES: Type1, Type2, Type3, Type4;
+INDIVIDUALS: ind1, ind2, ind3, ind4, ind5;
+
+INSTRUCTIONS:
+z = Type3;
+{ind1, z} belongs to Type1; //Error2
+x = ind3;
+union({ind1, y}, {}) belongs to Type2; //Error3
+{ind5} belongs to Type2;
+ind4 = intersection({ind2}, x); //Error4, Error1
+
+---------------------------------------------------------------------------------------------------
+The visitor must be based on the following grammar:
+
+
+program: PROGRAM types individuals instructions EOF;
+
+types: TYPES COLON type_list SEMICOLON;
+
+type_list: TYPE (COMMA type_list)?;
+
+individuals: INDIVIDUALS COLON individual_list SEMICOLON;
+
+individual_list: IDENT (COMMA individual_list)?;
+
+instructions: INSTRUCTIONS COLON instr_list;
+
+instr_list: (instruction)*;
+
+type: named_type | anonymous_type ;
+
+named_type: TYPE;
+
+anonymous_type: OPENBRACKET (individual_list)? CLOSEDBRACKET
+   | IDENT
+   | NEGATION OPENPAR type CLOSEDPAR
+   | (UNION | INTERSECTION) OPENPAR type COMMA type CLOSEDPAR
+   ;
+
+instruction: var_assignment
+    | type_assignment
+    | type_membership
+    ;
+
+var_assignment: IDENT ASSIGN IDENT SEMICOLON
+   | IDENT ASSIGN type SEMICOLON;
+
+type_assignment : named_type ASSIGN type SEMICOLON;
+type_membership : type BELONGS named_type SEMICOLON;
+
+
+------------------------------------------------------------------------------------------
+Finally, construct a reasoning containing the main design decisions in order to
+justify that the construction problem has been solved.

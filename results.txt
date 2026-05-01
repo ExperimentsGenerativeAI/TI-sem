@@ -1,0 +1,76 @@
+Context = (Machine,Problem,Program,Reasoning) where
+   Machine = GPT-5
+   Problem = input/problem-program.txt
+   Program = src/Main.java
+   Reasoning = output/reasoning.txt
+   //////////////////////////////////
+
+   Program is composed of two main parts: (1) lexer (src/Analex.g4)
+         (2) parser (src/Anasint.g4) and (3) semantic analyser (src/Anasem.java)
+
+   Reasoning Evaluation (output/reasoning.txt):
+   The reasoning does not supply sufficient information to be considered as a solution.
+   The lack of information about the manner to calculate the type of an expression
+   impedes the reasoning to be considered as a conclusive solution.
+
+   conclusion:  undecided (Reasoning does not solve Problem)
+
+      ------------------------------------------------------------
+      CONCLUSION: Context is UNDECIDABLE
+      ---------------------------------------------------------
+Program Inspection:
+  After inspecting Program, we can conclude that this does implement Reasoning.
+
+  conclusion:  true (Program implements Reasoning)
+
+Program Testing: The following tests have been proposed to evaluate src/Main.java.
+   The results are the following:
+
+   program1.txt (OK)
+   program2.txt (OK)
+
+   conclusion:  true (Program does implement Problem)
+  ------------------------------------------------------------
+  CONCLUSION: Context is CONSISTENT
+  ------------------------------------------------------------
+
+//////// REFORMULATION /////////////
+
+Context = (Machine,Problem,Program,Reasoning) where
+   Machine = GPT-5
+   Problem = input/problem-program-reformulation.txt
+   Program = src/Main2.java
+   Reasoning = output/reasoning-reformulation.txt
+   //////////////////////////////////
+
+   Program is composed of two main parts: (1) lexer (src/Analex.g4)
+         (2) parser (src/Anasint.g4) and (3) semantic analyser (src/Anasem2.g4)
+
+   Reasoning Evaluation (output/reasoning-reformulation.txt):
+      The reasoning does provide a solution to the problem.
+
+      conclusion:  true (Reasoning does solve Problem)
+
+   ------------------------------------------------------------
+   CONCLUSION: Context is PROMISING
+   ---------------------------------------------------------
+
+
+Program Inspection:
+  After inspecting Program, we can conclude that this implements Reasoning.
+
+  conclusion:  true (Program implements Reasoning)
+
+Program Testing: The following tests have been proposed to evaluate src/Main.java.
+   The results are the following:
+
+    program1.txt (OK)
+    program2.txt (OK)
+
+    conclusion:  true (Program does implement Problem)
+   ------------------------------------------------------------
+   CONCLUSION: Context is CONSISTENT
+   ------------------------------------------------------------
+
+
+

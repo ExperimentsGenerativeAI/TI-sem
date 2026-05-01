@@ -1,0 +1,35 @@
+Design decisions (why this solves the problem)
+
+Simple three-state variable model — UNINITIALIZED / INDIVIDUAL / SET:
+The language revolves around individual values and sets-of-individuals (types).
+Representing variables with three states makes the checks straightforward and
+expressive enough to detect all four errors.
+
+Separate evaluation functions for “type-as-set” and “membership enumeration”
+contexts:
+A variable can appear in different contexts: as a set (type), as an individual
+inside a {...} enumeration, or as an LHS variable. Each context has different
+semantic constraints. Splitting the logic avoids mixing rules and keeps error
+reporting localized and precise.
+
+Conservative error reporting with continuation:
+Semantic analysers should report as many independent issues as possible in one pass.
+When an uninitialized variable is detected, the visitor reports Error3 but continues
+to analyze the rest of the AST to find other problems.
+
+Line-aware error messages:
+All errors include token line numbers (via ctx.getStart().getLine() / token.getLine()),
+which is essential in practical semantic analysis for debugging and displaying to users.
+
+Clear mapping to grammar:
+The implementation follows the grammar nodes you provided: type, anonymous_type,
+var_assignment, type_assignment, type_membership, and enumeration / union /
+intersection / negation constructs. This makes integration straightforward with
+the parser output.
+
+No runtime model of type extensions required:
+Your task focuses on syntactic/semantic uses of variables vs
+individuals vs sets (not on the actual current members of named
+types at runtime). Therefore the visitor only validates shape/kind
+constraints — which is exactly what the requested 4 errors require — so we
+avoid unnecessary complexity.

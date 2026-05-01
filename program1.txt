@@ -1,0 +1,11 @@
+PROGRAM
+TYPES: Type1, Type2, Type3, Type4;
+INDIVIDUALS: ind1, ind2, ind3, ind4, ind5;
+
+INSTRUCTIONS:
+z = Type3;
+{ind1, z} belongs Type1; //Error2
+x = ind3;
+union({ind1, y}, {}) belongs Type2; //Error3
+{ind5} belongs Type2;
+ind4 = intersection({ind2}, x); //Error4, Error1
